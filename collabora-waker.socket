@@ -1,0 +1,10 @@
+[Unit]
+Description=Socket to auto-start Collabora CODE container on demand
+
+[Socket]
+ListenStream=127.0.0.1:9980
+NoDelay=true
+Accept=false
+
+[Install]
+WantedBy=sockets.target

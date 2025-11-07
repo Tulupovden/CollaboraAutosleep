@@ -1,0 +1,16 @@
+[Unit]
+Description=On-demand proxy + auto-start for Collabora CODE
+Requires=collabora-waker.socket
+After=collabora-waker.socket docker.service
+
+[Service]
+Type=simple
+Restart=on-failure
+# Запуск контейнера, если он ещё не запущен
+ExecStartPre=/bin/sh -c 'docker inspect -f "{{.State.Running}}" collabora 2>/dev/null | grep -q true || docker start collabora'
+# Ждём пока слушает порт 19980
+ExecStartPre=/bin/sh -c 'for i in $(seq 1 60); do curl -sSf http://127.0.0.1:19980/hosting/discovery >/dev/null && exit 0; sleep 1; done; exit 1'
+# Прокси от 9980 (socket) → 19980 (контейнер)
+ExecStart=/usr/lib/systemd/systemd-socket-proxyd --exit-idle-time=300 127.0.0.1:19980
+ExecStopPost=/bin/sh -c 'docker stop collabora'
+StopWhenUnneeded=yes

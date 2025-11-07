@@ -1,0 +1,78 @@
+services:
+  redis:
+    image: redis:latest
+    container_name: nextcloud_redis
+    restart: always
+    networks:
+      - nextcloud
+
+  app:
+    image: nextcloud:fpm
+    container_name: nextcloud_app
+    restart: always
+    ports:
+      - "127.0.0.1:9000:9000"
+    volumes:
+      - /srv/data/nextcloud:/var/www/html
+    environment:
+      # имя контейнера с Postgres во внешней сети "services"
+      - POSTGRES_HOST=postgres-main
+      - REDIS_HOST=redis
+      # домен Nextcloud (можно несколько через пробел)
+      - NEXTCLOUD_TRUSTED_DOMAINS=cloud.example.com
+    env_file:
+      - .env
+    depends_on:
+      - redis
+    networks:
+      - nextcloud
+      - services
+
+  cron:
+    image: nextcloud:fpm
+    container_name: nextcloud_cron
+    restart: always
+    volumes:
+      - /srv/data/nextcloud:/var/www/html
+    entrypoint: /cron.sh
+    depends_on:
+      - redis
+    networks:
+      - nextcloud
+      - services
+
+  collabora:
+    image: collabora/code:latest
+    container_name: collabora
+    restart: "no"
+
+    # только localhost, наружу всё пойдёт через nginx
+    ports:
+      - "127.0.0.1:19980:9980"
+
+    cap_add:
+      - MKNOD
+
+    environment:
+      # Разрешаем к себе только твой Nextcloud
+      - aliasgroup1=https://cloud.example.com:443,https://cloud\.example\.com:443
+      # имя самого Collabora-сервера (для логов/самоопределения)
+      - server_name=office.example.com
+      # отключаем внутренний TLS, SSL терминирует nginx
+      - extra_params=--o:ssl.enable=false --o:ssl.termination=true --o:num_prespawn_children=0 --o:max_concurrency=1 --o:forkit_max_concurrency=1 --o:idle_timeout_secs=120
+      - DONT_GEN_SSL_CERT=1
+      # логин/пароль для админки Collabora (если пригодится)
+      - username=admin
+      - password=STRONGPASSWORD
+      # словари - по желанию
+      - dictionaries=en_GB en_US ru_RU
+
+
+volumes:
+  nextcloud:
+
+networks:
+  nextcloud:
+  services:
+    external: true
+
